@@ -2,6 +2,18 @@
 
 Update at the end of every session.
 
+## 2026-11-28
+**Done:** ran split, k2 and direct at 10,000 problems, then all four formats at 6 training sizes (2,000 to 100,000), plus a control for k1. `train.py` now has `run(seed, n_train, n_test, fmt)` which returns a results dict, with helpers that take explicit arguments. All results are in `docs/RUNS.md` (read its "What we have learned" section first), with data in `results/n_train_sweep.csv` and logs in `results/logs/`.
+**Learned:** k1 and split are perfect at 10,000 problems, k2 misses about 1.5%, direct fails (2%). Bigger m needs more data (k2 perfect from 20,000, direct 67% at 100,000). Learning to add is a sudden drop after a plateau, so a run needs several hundred steps. A fixed number of epochs gives different amounts of training at different n_train, so the small-data results are mostly under-training.
+**Next:** sweep script (4 formats x 3 to 5 seeds, rows to a CSV in `results/`), parameter counts for the write-up, error vs m plot with error bars. Then Sunday: convergence check, write-up draft. Monday: finish and email Chaudhari.
+**Decisions:** learning rate stays the paper's (no tuning); D of 10,000 problems works for comparing m (placeholder until confirmed).
+**Open:** training length for the main sweep (20 epochs vs a fixed step count); direct data-vs-steps control; k2 convergence; dropout vs the paper; seeds changing data as well as weights.
+**Decided later on 2026-11-28:** main sweep uses 50 epochs (1,950 steps) at 10,000 problems, 5 seeds. `run` now records train loss and gradient norm every 5 steps and test loss and exact-match every epoch. `cot_arithmetic/sweep.py` runs everything and saves to `results/sweep_main.csv` and `results/history/`. The direct control (10,000 problems, 200 epochs) runs at the end of the sweep.
+**Done later on 2026-11-28:** the 5-seed sweep (50 epochs, 10,000 problems), the direct control (10,000 problems, 7,800 steps: 5% accuracy, so data and not steps limits direct), and a training problems x steps grid for k1, k2 and direct (`cot_arithmetic/grid.py`, `results/grid.csv`, heatmaps in `results/plots/`). Plots from `cot_arithmetic/plots.py`. Everything is written up in `docs/RUNS.md` (sections E, F, G).
+**Corrected:** k1 does NOT need 10,000 training problems. With 500 to 1,000+ steps it learns from 2,000 (grid). The earlier claim came from a fixed 20 epochs giving small sizes too few steps.
+**Next (Sun 11/29):** write-up draft and README, parameter table from RUNS.md section D, optional: run split on the grid (16 runs). Mon 11/30: finish, push, email Chaudhari.
+**Idea saved for later:** do nearby numbers sit close together in the output layer? See `docs/IDEAS.md` (needs saved weights; optional).
+
 ## 2026-11-27
 **Done:** `model.py` adapted (`GPT(n_in, A)`, paper size: embed 64, 2 layers, 4 heads, block_size 16, dropout 0 unverified) and commented. `train.py` rewritten: tensors from `data.py` and the tokenizer, `get_batch`, AdamW with warmup then linear decay (paper lr 2.5e-3, batch 256, 20 epochs), `test_loss`, `exact_match` (greedy generation, whole answer must match). **k1 reaches 100% exact-match on the test set** (n_train 10,000, n_test 2,000, seed 0), about 30 s on MPS.
 **Workaround:** `nll_loss` segfaults on MPS with torch 2.0.0 on macOS 26, so the loss in `model.py` is computed on CPU (`logits.cpu()`). Real fix is `pip install -U torch` (not done).
