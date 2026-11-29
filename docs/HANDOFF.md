@@ -1,6 +1,6 @@
 # HANDOFF
 
-Update at the end of every session.
+Update at the end of every session. For a complete, self-contained summary of the whole project see `docs/FULL_HANDOFF.md`.
 
 ## 2026-11-29
 **Done:** convergence check (`cot_arithmetic/convergence.py`, results/convergence.csv): split and k1 flat over the last 20% of training, k2 test loss still easing (0.0108 to 0.0081) but accuracy flat (0.9992 to 0.9993), direct train loss still falling and test loss rising (memorizing). Parameter table (results/params.csv): body 100,736 parameters in every format; the token embedding and output layer grow with A (total 102,407 / 102,794 / 114,404 / 359,375). README rewritten with the result, layout and how to run. Split added to the grid (running).
