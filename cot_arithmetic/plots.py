@@ -257,14 +257,15 @@ def plot_mstar():
                        edgecolor=SURFACE, linewidth=1.2, label=LABELS[fmt] if n == sizes[0] else None)
             xs.append(m); means.append(np.mean(errs))
         ax.plot(xs, means, color=INK2, linewidth=1.2, zorder=2)
-        ax.axvline(m_star, color=INK, linestyle="--", linewidth=1)
-        ax.text(m_star * 1.08, 0.5, f"m* = e^(6/2) = {m_star:.1f}", rotation=90, va="center", fontsize=8.5, color=INK)
+        ax.axvline(m_star, color=INK, linestyle="--", linewidth=1,
+                   label=f"predicted m* = e^(6/2) = {m_star:.1f}" if n == sizes[0] else None)
         ax.set_xscale("log")
         ax.set_title(f"{n:,} training problems")
         ax.set_xlabel("choices per step m (log scale)")
         ax.set_ylim(-0.03, 1.05)
     axes[0][0].set_ylabel("test error")
-    axes[0][0].legend(frameon=False, fontsize=8, loc="upper left")
+    handles, labels = axes[0][0].get_legend_handles_labels()  # one legend under all panels, so it never covers data
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels), frameon=False, fontsize=9, bbox_to_anchor=(0.5, -0.09))
     nseeds = len({r["seed"] for r in rows})
     fig.suptitle(f"Test error vs choices per step m, 3,000 steps each ({nseeds} seed{'s' if nseeds > 1 else ''}); dashed line is the predicted m*",
                  x=0.01, y=1.04, ha="left", fontweight="bold")

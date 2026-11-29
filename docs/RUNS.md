@@ -186,6 +186,28 @@ What the numbers show (facts only, no interpretation):
 - In that row the seeds disagree strongly from 5,000 problems on (for example 0.104 to 0.999 at 10,000 problems).
 - At 2,000 problems, 4,000 steps (571 epochs) is slightly lower than 2,000 steps (0.987 with a lowest seed of 0.961, against 1.000).
 
+### 2.5 m* search: error vs choices per step m at small training sizes
+Data: `results/mstar_runs.csv` (32 runs, `cot_arithmetic/mstar.py`, run on the CPU). Plot: `error_vs_m_by_size.png`. Every format trained for exactly 3,000 steps, 2 seeds, test set 2,000. Effective m per format: split 3.16 (its 8 steps of 2 and 5 multiply to the same 10,000 answers as k1's 4 steps of 10), k1 10, k2 100, direct about 2,000. Predicted m* = e^(d/2) with d = 6 (Neil's choice, six independent input digits) = 20.1.
+
+Test error, mean over 2 seeds (lowest to highest seed in brackets):
+
+| Format (m) | 500 problems | 1,000 problems | 2,000 problems | 5,000 problems |
+|---|---|---|---|---|
+| split (3.2) | 0.9925 (0.9915 to 0.9935) | 0.5135 (0.2075 to 0.8195) | 0.0095 (0.0025 to 0.0165) | 0.0003 (0.0000 to 0.0005) |
+| k1 (10) | 0.9940 (0.9930 to 0.9950) | 0.6678 (0.3880 to 0.9475) | 0.0275 (0.0000 to 0.0550) | 0.0003 (0.0000 to 0.0005) |
+| k2 (100) | 0.9932 (0.9930 to 0.9935) | 0.9657 (0.9580 to 0.9735) | 0.5340 (0.3260 to 0.7420) | 0.0008 (0.0000 to 0.0015) |
+| direct (about 2,000) | 0.9970 (0.9960 to 0.9980) | 0.9963 (0.9950 to 0.9975) | 0.9940 (0.9935 to 0.9945) | 0.9843 (0.9820 to 0.9865) |
+
+Per-seed test error (seed 0, seed 1): 500 problems: split 0.9935, 0.9915; k1 0.9950, 0.9930; k2 0.9930, 0.9935; direct 0.9960, 0.9980. 1,000: split 0.8195, 0.2075; k1 0.9475, 0.3880; k2 0.9580, 0.9735; direct 0.9975, 0.9950. 2,000: split 0.0025, 0.0165; k1 0.0550, 0.0000; k2 0.3260, 0.7420; direct 0.9945, 0.9935. 5,000: split 0.0005, 0.0000; k1 0.0000, 0.0005; k2 0.0000, 0.0015; direct 0.9820, 0.9865.
+
+Facts (no interpretation):
+- The format with the lowest mean error at each size: split at 500, 1,000 and 2,000 problems; split and k1 tied (0.0003) at 5,000.
+- At 500 problems all formats are within 0.005 of error 1.0 (the lowest is split at 0.9925).
+- The two seeds overlap between split and k1 at 1,000 problems (split 0.21 and 0.82, k1 0.39 and 0.95) and at 2,000 problems (split 0.0025 and 0.0165, k1 0.0 and 0.055).
+- The predicted m* of 20.1 lies between k1 (m = 10) and k2 (m = 100). No format has m near 20.1.
+- k2's error is far above k1's at 1,000 and 2,000 problems and about equal at 5,000.
+- Only 2 seeds per cell, and these runs are on the CPU while earlier ones were on the GPU (a difference of the order of the GPU's own noise, about 0.005).
+
 ---
 
 ## Part 3. Why does direct fail?
@@ -224,7 +246,7 @@ Plots: `loss_curves.png`, `grad_norm.png`, `exact_match_vs_step.png`. All from t
 ---
 
 ## Open questions
-- **Which format is best?** At 10,000 problems k1 and split are tied at zero error. At small data and few steps, k1 is the best of the formats (2.3). So far k1 is the best candidate, but "best m" (the paper's m*) has not been estimated.
+- **Which format is best, and where is m*?** The m* search (2.5) is the data for this; the predicted m* = 20.1 (d = 6) lies between k1 and k2, with no format near it. At 10,000 problems k1 and split are tied at zero error. At small data and few steps, k1 is the best of the formats (2.3). So far k1 is the best candidate, but "best m" (the paper's m*) has not been estimated.
 - **Is the bumpy 500-step row real?** Tested in 2.4: the seeds disagree strongly in that row (so single-run grid cells there are unreliable), and the mean also falls as the training set grows at 500 steps.
 - **Dropout** is 0 and not checked against the paper's Appendix A.3.
 - **Seeds:** each seed changes both the starting weights and the sampled problems. Direct varies a lot across seeds (0.03 to 0.25), so part of that may be which problems landed in the test set.
