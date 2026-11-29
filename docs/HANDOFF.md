@@ -14,9 +14,9 @@ Update at the end of every session.
 **Decisions:** learning rate stays the paper's (no tuning); D of 10,000 problems works for comparing m (placeholder until confirmed).
 **Open:** training length for the main sweep (20 epochs vs a fixed step count); direct data-vs-steps control; k2 convergence; dropout vs the paper; seeds changing data as well as weights.
 **Decided later on 2026-11-28:** main sweep uses 50 epochs (1,950 steps) at 10,000 problems, 5 seeds. `run` now records train loss and gradient norm every 5 steps and test loss and exact-match every epoch. `cot_arithmetic/sweep.py` runs everything and saves to `results/sweep_main.csv` and `results/history/`. The direct control (10,000 problems, 200 epochs) runs at the end of the sweep.
-**Done later on 2026-11-28:** the 5-seed sweep (50 epochs, 10,000 problems), the direct control (10,000 problems, 7,800 steps: 5% accuracy, so data and not steps limits direct), and a training problems x steps grid for k1, k2 and direct (`cot_arithmetic/grid.py`, `results/grid.csv`, heatmaps in `results/plots/`). Plots from `cot_arithmetic/plots.py`. Everything is written up in `docs/RUNS.md` (sections E, F, G).
+**Done later on 2026-11-28:** the 5-seed sweep (50 epochs, 10,000 problems), the direct control (10,000 problems, 7,800 steps: 5% accuracy, so data and not steps limits direct), and a training problems x steps grid for k1, k2 and direct (`cot_arithmetic/grid.py`, `results/grid.csv`, heatmaps in `results/plots/`). Plots from `cot_arithmetic/plots.py`. Everything is written up in `docs/RUNS.md` (regrouped by topic on 2026-11-29: Parts 1 to 4).
 **Corrected:** k1 does NOT need 10,000 training problems. With 500 to 1,000+ steps it learns from 2,000 (grid). The earlier claim came from a fixed 20 epochs giving small sizes too few steps.
-**Next (Sun 11/29):** write-up draft and README, parameter table from RUNS.md section D, optional: run split on the grid (16 runs). Mon 11/30: finish, push, email Chaudhari.
+**Next (Sun 11/29, old plan):** write-up draft and README, parameter table from RUNS.md section 1.4, optional: run split on the grid (16 runs). Mon 11/30: finish, push, email Chaudhari.
 **Idea saved for later:** do nearby numbers sit close together in the output layer? See `docs/IDEAS.md` (needs saved weights; optional).
 
 ## 2026-11-27

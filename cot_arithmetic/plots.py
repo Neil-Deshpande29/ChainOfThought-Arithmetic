@@ -197,7 +197,44 @@ def plot_grid():
         finish(fig, name)
 
 
+def plot_k1_lines():
+    """k1 accuracy vs number of training problems, one line per step budget (darker = more steps).
+    Uses results/k1_detail.csv (3 seeds) if it exists, otherwise the single-seed k1 rows of results/grid.csv."""
+    rows = []
+    for name in ["k1_detail.csv", "grid.csv"]:  # prefer the 3-seed detail runs, fall back to the single-seed grid
+        path = os.path.join(RESULTS, name)
+        if os.path.exists(path):
+            rows = [r for r in csv.DictReader(open(path)) if r["fmt"] == "k1"]
+        if rows:
+            break
+    if not rows:
+        return
+    sizes = sorted({int(r["n_train"]) for r in rows})
+    budgets = sorted({int(r["budget_steps"]) for r in rows})
+    shades = ["#9ec5f0", "#5b9ae0", "#2a78d6", "#12386b"]  # one hue, light to dark: more steps = darker
+    fig, ax = plt.subplots(figsize=(8, 4.6))
+    for color, marker, budget in zip(shades, ["o", "s", "^", "D"], budgets):  # marker shape is a second cue besides shade
+        means, lows, highs = [], [], []
+        for n in sizes:
+            vals = [float(r["exact_match"]) for r in rows if int(r["n_train"]) == n and int(r["budget_steps"]) == budget]
+            means.append(np.mean(vals)); lows.append(min(vals)); highs.append(max(vals))
+            ax.scatter([n] * len(vals), vals, color=color, s=14, alpha=0.5, zorder=2, linewidth=0)  # individual seeds
+        ax.plot(sizes, means, color=color, marker=marker, markersize=6, label=f"{budget:,} steps")
+        ax.fill_between(sizes, lows, highs, color=color, alpha=0.12, linewidth=0)
+    ax.set_xscale("log")
+    ax.set_xticks(sizes); ax.set_xticklabels([f"{n:,}" for n in sizes]); ax.minorticks_off()
+    ax.set_xlim(sizes[0] * 0.9, sizes[-1] * 1.1)
+    ax.set_ylim(-0.03, 1.05)
+    ax.legend(frameon=False, loc="lower right", title="training steps", title_fontsize=9)
+    ax.set_xlabel("training problems (log scale)")
+    ax.set_ylabel("test accuracy")
+    nseeds = len({r.get("seed", "0") for r in rows})
+    ax.set_title(f"k1: accuracy vs training problems, one line per step budget ({nseeds} seed{'s' if nseeds > 1 else ''})")
+    finish(fig, "k1_accuracy_vs_data.png")
+
+
 def main():
+    plot_k1_lines()
     plot_grid()
     plot_error_vs_m()
     plot_curves("history", "train_loss", "loss (log scale)", "Loss during training", "loss_curves.png", extra="test_loss")
