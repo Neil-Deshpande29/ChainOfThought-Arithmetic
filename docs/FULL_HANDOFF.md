@@ -9,13 +9,15 @@ Written Sunday 2026-11-29, for moving this work into another chat or tool. Every
 - **What:** Neil Deshpande is replicating the idea of a paper on chain of thought. A tiny GPT learns 3-digit addition, with the answer written in four different formats (split, k1, k2, direct). The formats differ in how many choices the model makes at each answer step (m). The question: how does m change how much data and training the model needs?
 - **For whom:** Prof. Pratik Chaudhari. Based on Nadgir, Balasubramanian and Chaudhari, "How does Chain of Thought decompose complex tasks?" (ICML 2026).
 - **Deadline:** Monday 2026-11-30 (moved from Sunday 11-29 by Neil on 11-26). Deliverable: a short write-up and the repo, emailed to Chaudhari. Hard deadline Monday; a work block is planned Monday 3:30 to 6:30 PM.
-- **State:** All code is written and works. All experiments are done except one (k1 detail, running). Plots and notes are written. Repo: https://github.com/Neil-Deshpande29/ChainOfThought-Arithmetic (branch `main`, last pushed commit `d8b284f`).
+- **State:** All code is written and works. **All experiments are finished** (nothing is running). Plots, notes and the README are written. Repo: https://github.com/Neil-Deshpande29/ChainOfThought-Arithmetic (branch `main`, everything pushed; latest commit at the time of writing `9fe78ad` plus this handoff update).
 - **Main findings:**
   1. At 10,000 training problems and 50 epochs, **split and k1 get every test problem right (5 of 5 seeds), k2 gets 99.93%, direct gets 8.3%.**
   2. **A bigger m needs more training problems.** k1 learns from 2,000 problems if it gets 1,000+ steps. Split is similar but needs 1,000+ steps. k2 needs about 5,000 problems and 1,000+ steps. Direct is at 18% even with 20,000 problems.
   3. **Direct fails because of data, not steps.** Same number of steps on 10,000 problems: 5% accuracy (memorized, test loss 11). On 100,000 problems: 67%.
   4. **Learning is a plateau, then a sudden drop** in loss (k1 around step 300, split around 450, k2 more gradual). The gradient does not vanish during the plateau.
-  5. **A fixed number of epochs is not a fixed amount of training.** An early experiment was confounded by this, and a control exposed it (details in section 9.2).
+  5. **A fixed number of epochs is not a fixed amount of training.** An early experiment was confounded by this, and a control exposed it (details in section 10 and 8.5 and 8.6).
+  6. **k1 detail (3 seeds):** from 1,000 steps on every cell is at 0.987 accuracy or higher; at 500 steps the seeds disagree strongly from 5,000 problems on and the mean falls as the training set grows (section 8.10).
+  7. **m\* search (2 seeds, 3,000 steps, d = 6, predicted m\* = e^3 = 20.1):** the lowest mean error is split (m about 3.2) at 500, 1,000 and 2,000 problems and split ties k1 (m = 10) at 5,000; the seeds overlap between split and k1 at 1,000 and 2,000; k2 (m = 100) is far worse than k1 at 1,000 and 2,000 problems and about equal at 5,000; direct is above 0.98 error everywhere. No format has m near 20.1 (section 8.11).
 - **m\* and d (added 2026-11-29):** Neil defined d as the intrinsic dimension of the inputs and chose d = 6 (six independent input digits), so the predicted m\* = e^(6/2) = e^3 = about 20.1. A search for the measured best m (`mstar.py`, 32 runs) is running; see 8.11.
 - **Write-up constraint (Neil, 2026-11-29):** maximum 2 pages. Neil does all the data analysis and writing; the assistant only supplies the plots, tables and notes (plan in section 12).
 - **What is left:** Neil writes the analysis and the write-up (his own words, 2 pages), the README is already done, then Monday finish and email. Optional: a one-hour line-by-line walkthrough of the transformer code with Neil taking notes, and a quiz on the whole pipeline.
@@ -91,8 +93,8 @@ Example 37 + 48 = 85. Reversed padded sum `5800`.
 - **Known bug and workaround:** on torch 2.0.0 with macOS 26, `nll_loss` (inside `F.cross_entropy`) segfaults on MPS (exit code 138 or 139). Everything else works on MPS. Workaround in `model.py`: `loss = F.cross_entropy(logits.cpu(), targets.cpu())`. Gradients still flow back to the GPU, and the numbers match CPU runs exactly. The proper fix is a newer torch (`pip install -U torch`); not done because it changes the environment.
 - **Speed:** for this tiny model the GPU is slower than the CPU (about 2.5 s vs 1.1 s per 30 steps), because transfers dominate. It does not matter: 780 steps takes about 30 seconds either way. The default stays MPS.
 - **GPU noise:** the same seed does not give identical numbers on MPS. Rerunning the same setting moved accuracy by up to about 0.005. Differences smaller than that are noise.
-- **Repo:** https://github.com/Neil-Deshpande29/ChainOfThought-Arithmetic, local path `~/Penn/CoT-Arithmetic`, branch `main`. Last pushed commit: `d8b284f` ("Regroup RUNS.md by topic, add split to the grid and a k1 accuracy-vs-data plot"). Commit history (newest first): `d8b284f`, `ac39288` (README, convergence, params), `43e9e39` (sweep, grid, plots, run notes), `7af5cbc` (adapt GPT and training loop; k1 100%), `f9fccfc`, `8af9c19`, `554cedb` (tokenizer, tests, package layout), `68a5299` (data generator), earlier skeleton commits.
-- **Not in git:** `results/logs/*.log` (the `*.log` pattern is ignored by `.gitignore`; the CSVs hold the same numbers), `.DS_Store`, and `results/k1_detail.csv` plus the regenerated `k1_accuracy_vs_data.png` while the detail run is still going (commit them when it finishes).
+- **Repo:** https://github.com/Neil-Deshpande29/ChainOfThought-Arithmetic, local path `~/Penn/CoT-Arithmetic`, branch `main`. Last pushed commit at the time of writing: `9fe78ad` (m\* results, plot index and notes), followed by the update of this file. Commit history (newest first): `d8b284f`, `ac39288` (README, convergence, params), `43e9e39` (sweep, grid, plots, run notes), `7af5cbc` (adapt GPT and training loop; k1 100%), `f9fccfc`, `8af9c19`, `554cedb` (tokenizer, tests, package layout), `68a5299` (data generator), earlier skeleton commits.
+- **Not in git:** `results/logs/*.log` (the `*.log` pattern is ignored by `.gitignore`; the CSVs hold the same numbers) and `.DS_Store`. Everything else is committed.
 - **Where the code came from:** `model.py` and `train.py` started as verbatim copies of Neil's nanoGPT code from `~/Penn/Projects/NanoGPT/v2.py` (character-level Shakespeare model, class `BigramLanguageModel`). The class was renamed `GPT` (it is not a bigram model). A typo `droupout` (for dropout) in the attribute names is consistent and harmless.
 
 ### Repo layout
@@ -120,7 +122,7 @@ docs/
   RUNS.md                  all results grouped by topic (Parts 1 to 4)
   IDEAS.md                 optional extra analyses
 results/
-  sweep_main.csv, grid.csv, k1_detail.csv (in progress), n_train_sweep.csv,
+  sweep_main.csv, grid.csv, k1_detail.csv, mstar_runs.csv, n_train_sweep.csv,
   convergence.csv, params.csv
   history/*.json           training curves per run
   plots/*.png
@@ -471,7 +473,7 @@ Test accuracy, mean over 3 seeds (lowest to highest seed):
 
 Epochs at 500 steps: 71, 38, 26, 13, 6 (for the five sizes). Per-seed accuracy in the 500-step row (seeds 0, 1, 2): 2,000: 0.997, 0.984, 0.993; 3,500: 0.999, 0.995, 0.999; 5,000: 0.813, 0.999, 0.999; 10,000: 0.988, 0.999, 0.104; 20,000: 0.567, 0.891, 0.239. Facts: from 1,000 steps on every cell is at 0.987 or higher; in the 500-step row the seeds disagree strongly from 5,000 problems on, and the mean falls as the training set grows; at 2,000 problems 4,000 steps (571 epochs) is slightly lower than 2,000 steps. Full tables and epochs per cell in `docs/RUNS.md` section 2.4.
 
-### 8.11 m\* and d (in progress)
+### 8.11 m\* and d (finished)
 - **Neil's definition:** d is the intrinsic dimension of the inputs. He first said we should measure it, then (2026-11-29) chose **d = 6**: our inputs are six digits (three per operand), problems are sampled uniformly, so all six digits vary independently and the data realistically uses all 6 dimensions. Predicted **m\* = e^(d/2) = e^3 = 20.09**. It lies between k1 (m = 10) and k2 (m = 100), closer to k1 in log terms (log10 gives 1.30 vs 1.0 and 2.0).
 - **Sanity check by the assistant (scratch code, not in the repo):** the TwoNN estimator (for each point, mu = r2 / r1 is the ratio of distances to the second and first nearest neighbors; P(mu <= x) = 1 - x^(-d); maximum-likelihood d = N / sum(log mu)) gives about 1, 1, 2, 3 for a line, circle, plane and cube embedded in 10 dimensions. On our inputs: (a, b) as two numbers about 2 (1.87 to 2.06); (a, b) as six digits about 5.3 to 5.7 (slightly below 6, from the integer grid and finite sample size). Identical points must be dropped (r1 = 0 gives a divide by zero). So the representation changes d: 2 would give m\* = 2.7, 6 gives 20.1. Neil chose 6 because the model reads six separate digit tokens. Writing `twonn` himself is optional and left for his learning.
 - **Finding the measured best m:** `mstar.py` trained all four formats at 500, 1,000, 2,000 and 5,000 training problems with exactly 3,000 steps and 2 seeds (32 runs, finished 2026-11-29, on the CPU). For each size, the format with the lowest error gives a bracket for the best m. Plot: `error_vs_m_by_size.png` (test error vs m on a log scale, one panel per size, dashed line at 20.1). Our m values are coarse (3.2, 10, 100, about 2,000), so we can only bracket m\*.
@@ -524,7 +526,7 @@ Epochs at 500 steps: 71, 38, 26, 13, 6 (for the five sizes). Per-seed accuracy i
 
 **Not established**
 - The paper's optimal m\* (e^(d/2)) was not estimated; we have no single "best m".
-- Whether the bumpy 500-step row is real (8.10 in progress).
+- Why the 500-step row of the grid is bumpy (8.10 shows the seeds disagree strongly there and the mean falls with more data; which explanation fits is Neil's analysis).
 - Whether dropout 0 matches the paper.
 
 **Caveats**
@@ -566,7 +568,7 @@ Epochs at 500 steps: 71, 38, 26, 13, 6 (for the five sizes). Per-seed accuracy i
 
 **2-page limit (Neil, 2026-11-29).** About 700 to 900 words plus figures. Use 4 or 5 figures, two per row: (1) `error_vs_m.png` (main result), (2) `error_vs_m_by_size.png` (error vs m at each training size with the predicted m\*, the figure that addresses "what is m\*?"), (3) `grid_exact_match.png` (how data and steps each matter), (4) `direct_control.png` (why direct fails), (5) optional `loss_curves.png`. Everything else stays in the repo notes (gradient plots, the k1 accuracy-vs-data plot, the n_train sweep, the parameter table, which can be two lines of text). Suggested word budget: the question and setup about 150 words, results about 400, Neil's analysis about 200, caveats about 100.
 
-**Division of labor from here (Neil's instruction):** the assistant does the infrastructure (runs, plots, an index of plots with one line each and no interpretation, the numbers behind each plot, committing); Neil reads the data, does the analysis, and writes the write-up. When the m\* runs and the k1 detail run finish, the assistant redraws all plots, writes `results/plots/INDEX.md`, tells Neil, and commits.
+**Division of labor from here (Neil's instruction):** the assistant does the infrastructure (runs, plots, an index of plots with one line each and no interpretation, the numbers behind each plot, committing); Neil reads the data, does the analysis, and writes the write-up. Done on 2026-11-29: all runs finished, all plots redrawn, `results/plots/INDEX.md` written, everything committed and pushed.
 
 **Write-up outline (agreed, to be shortened to 2 pages)**
 1. The question: CoT splits an answer into steps; more steps means fewer choices (smaller m). Is there a best m? The paper predicts one. Four formats on 3-digit addition.
@@ -594,14 +596,14 @@ The analysis in parts 4 to 6 should be Neil's own words.
 
 ---
 
-## 13. Status of things in flight and external state
+## 13. Status and external state (final for 2026-11-29)
 
-- **All background runs have finished (m\* search done 2026-11-29; nothing is running).** Earlier description kept for reference: the m\* search was started and restarted on the CPU. (Old text:) (1) `python3 -m cot_arithmetic.mstar`, the m\* search, 32 runs, **on the CPU** (set by `DEVICE` in `mstar.py`; restarted on 2026-11-29 so it does not compete with the detail run for the GPU; CPU is about 2x faster than MPS for this model; these runs are on a different device from the earlier ones, which only matters at the level of GPU noise, about 0.005), `results/mstar_runs.csv`, log `results/logs/mstar.log`; progress check `echo $(($(wc -l < results/mstar_runs.csv)-1))/32`; resumes if interrupted. (2) the k1 detail run, now finished. When the m\* search finishes: `python3 -m cot_arithmetic.plots` redraws every plot including `error_vs_m_by_size.png`, then write `results/plots/INDEX.md`, add the m\* and k1 detail results to `docs/RUNS.md` and sections 8.10 and 8.11 here, commit and push.
-- **Finished (k1 detail):** `python3 -m cot_arithmetic.detail` (done, 60 of 60; kept here for the command) (k1 detail, writes `results/k1_detail.csv`, log `results/logs/k1_detail.log`). Check progress: `echo $(($(wc -l < results/k1_detail.csv)-1))/60`. If the machine restarts, rerun the same command; it resumes. When done: `python3 -m cot_arithmetic.plots`, add the result to `docs/RUNS.md` section 2.4, then commit and push (`results/k1_detail.csv` and `results/plots/k1_accuracy_vs_data.png` are the uncommitted files).
-- **Uncommitted:** only `.DS_Store` (everything else is committed after the final push of 2026-11-29). Last pushed commit: `35bc7a5` (m\* search script, eval frequency cap, d = 6 decision in HANDOFF.md).
+- **Background runs:** none. The k1 detail run (`python3 -m cot_arithmetic.detail`, 60 runs, GPU) and the m\* search (`python3 -m cot_arithmetic.mstar`, 32 runs, run on the CPU via `DEVICE` in `mstar.py` because the CPU is about 2x faster than the GPU for this model and it kept the two runs from competing for the GPU) both finished. The m\* runs are on a different device from the earlier ones, which only matters at the level of GPU noise (about 0.005). Both scripts resume if rerun and their CSVs exist.
+- **Git:** everything is committed and pushed to `main` except `.DS_Store` and the raw logs (ignored). To get the latest: `git pull`.
 - **Calendar (Gmail, tagged "Planned by Claude"):** project blocks Thu 11-26 11:00 AM to 1:30 PM and 2:30 to 5:00 PM; Fri 11-27 10:00 AM to 12:00 PM; Sat 11-28 11:00 AM to 1:30 PM and 2:30 to 5:00 PM; Sun 11-29 11:00 AM to 1:30 PM and 2:30 to 5:30 PM; Mon 11-30 3:30 to 6:30 PM. There is also a Sat 8:00 to 9:00 PM "Draft Letter of Reflection" block (WRIT 0380) that Neil said to ignore for now, and a Sun 9:00 PM weekly review.
-- **Notion (Neil HQ):** the Now page ("Last updated" line and the planned-blocks table updated; deadline moved to Mon Nov 30), the Task page "Arithmetic transformer: baseline, direct vs chain-of-thought comparison, short write-up" (due date 2026-11-30, progress sections added), and Log entries for 11-26 and 11-28. Notion does not yet record the 11-29 work (convergence, README, regrouped notes, split grid, detail run).
-- **Assistant memory** (Claude Code, `~/.claude/projects/-Users-neildeshpande/memory/`): two files, the learning-mode rule and a project status note.
+- **Notion (Neil HQ):** the Now page (deadline moved to Mon Nov 30, "Last updated" line current), the Task page "Arithmetic transformer: baseline, direct vs chain-of-thought comparison, short write-up" (due 2026-11-30, progress sections through Sunday evening), and Log entries for 11-26, 11-28 and 11-29.
+- **Assistant memory** (Claude Code, `~/.claude/projects/-Users-neildeshpande/memory/`): the learning-mode rule and a project status note. These do not exist in other tools, so the rule is restated in section 1 of this file.
+- **What a new chat should do first:** read this file, then `docs/RUNS.md` for the full tables. Plots to upload for artifacts: the PNGs in `results/plots/` (index in `results/plots/INDEX.md`).
 
 ---
 
