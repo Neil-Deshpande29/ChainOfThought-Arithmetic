@@ -225,7 +225,7 @@ def plot_k1_lines():
     ax.set_xticks(sizes); ax.set_xticklabels([f"{n:,}" for n in sizes]); ax.minorticks_off()
     ax.set_xlim(sizes[0] * 0.9, sizes[-1] * 1.1)
     ax.set_ylim(-0.03, 1.05)
-    ax.legend(frameon=False, loc="lower right", title="training steps", title_fontsize=9)
+    ax.legend(frameon=False, loc="lower left", title="training steps", title_fontsize=9)
     ax.set_xlabel("training problems (log scale)")
     ax.set_ylabel("test accuracy")
     nseeds = len({r.get("seed", "0") for r in rows})

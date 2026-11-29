@@ -160,7 +160,31 @@ What it shows:
 Cautions: one run per cell, so single cells are noisy. The 500-step row is the least reliable: whether the sudden drop in loss happens before the learning rate has decayed is close to a coin flip there. For k1 it reads 0.996, 0.725, 0.988, 0.596 across the four sizes, which is not smooth.
 
 ### 2.4 k1 in detail: accuracy vs training problems at each step budget, 3 seeds
-Data: `results/k1_detail.csv` (written by `cot_arithmetic/detail.py`), plot `k1_accuracy_vs_data.png`. Training problems 2,000, 3,500, 5,000, 10,000, 20,000 and step budgets 500, 1,000, 2,000, 4,000, each with 3 seeds. Purpose: check whether the bumps in the grid's 500-step row are real or luck. Results to be added when the runs finish.
+Data: `results/k1_detail.csv` (written by `cot_arithmetic/detail.py`, 60 runs). Plot: `k1_accuracy_vs_data.png` (one line per step budget, darker means more steps, dots are single seeds, shaded band is min to max). Purpose: check whether the bumps in the grid's 500-step row (2.3) are real or luck.
+
+Test accuracy, mean over 3 seeds (lowest to highest seed in brackets). Epochs for each cell in the second table.
+
+| Steps | 2,000 | 3,500 | 5,000 | 10,000 | 20,000 |
+|---|---|---|---|---|---|
+| 500 | 0.991 (0.984 to 0.997) | 0.998 (0.995 to 0.999) | 0.937 (0.813 to 0.999) | 0.697 (0.104 to 0.999) | 0.566 (0.239 to 0.891) |
+| 1,000 | 0.994 (0.982 to 1.000) | 0.999 (0.998 to 1.000) | 1.000 (1.000 to 1.000) | 1.000 (1.000 to 1.000) | 1.000 (1.000 to 1.000) |
+| 2,000 | 1.000 (0.999 to 1.000) | 1.000 (0.999 to 1.000) | 1.000 (1.000 to 1.000) | 1.000 (1.000 to 1.000) | 1.000 (1.000 to 1.000) |
+| 4,000 | 0.987 (0.961 to 1.000) | 1.000 (1.000 to 1.000) | 1.000 (1.000 to 1.000) | 1.000 (1.000 to 1.000) | 1.000 (1.000 to 1.000) |
+
+| Epochs | 2,000 | 3,500 | 5,000 | 10,000 | 20,000 |
+|---|---|---|---|---|---|
+| 500 steps | 71 | 38 | 26 | 13 | 6 |
+| 1,000 steps | 143 | 77 | 53 | 26 | 13 |
+| 2,000 steps | 286 | 154 | 105 | 51 | 26 |
+| 4,000 steps | 571 | 308 | 211 | 103 | 51 |
+
+Per-seed accuracy in the 500-step row (seeds 0, 1, 2): 2,000 problems 0.997, 0.984, 0.993; 3,500 problems 0.999, 0.995, 0.999; 5,000 problems 0.813, 0.999, 0.999; 10,000 problems 0.988, 0.999, 0.104; 20,000 problems 0.567, 0.891, 0.239.
+
+What the numbers show (facts only, no interpretation):
+- From 1,000 steps on, every cell has mean accuracy of 0.987 or higher, and from 5,000 problems on every seed is at 1.000.
+- In the 500-step row, mean accuracy is 0.99 or higher at 2,000 and 3,500 problems and falls to 0.937, 0.697 and 0.566 at 5,000, 10,000 and 20,000 problems (26, 13 and 6 epochs).
+- In that row the seeds disagree strongly from 5,000 problems on (for example 0.104 to 0.999 at 10,000 problems).
+- At 2,000 problems, 4,000 steps (571 epochs) is slightly lower than 2,000 steps (0.987 with a lowest seed of 0.961, against 1.000).
 
 ---
 
@@ -201,7 +225,7 @@ Plots: `loss_curves.png`, `grad_norm.png`, `exact_match_vs_step.png`. All from t
 
 ## Open questions
 - **Which format is best?** At 10,000 problems k1 and split are tied at zero error. At small data and few steps, k1 is the best of the formats (2.3). So far k1 is the best candidate, but "best m" (the paper's m*) has not been estimated.
-- **Is the bumpy 500-step row real?** Being tested in 2.4.
+- **Is the bumpy 500-step row real?** Tested in 2.4: the seeds disagree strongly in that row (so single-run grid cells there are unreliable), and the mean also falls as the training set grows at 500 steps.
 - **Dropout** is 0 and not checked against the paper's Appendix A.3.
 - **Seeds:** each seed changes both the starting weights and the sampled problems. Direct varies a lot across seeds (0.03 to 0.25), so part of that may be which problems landed in the test set.
 - **Ideas for later:** see `docs/IDEAS.md`.
