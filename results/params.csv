@@ -1,0 +1,5 @@
+fmt,A_output_size,n_in_input_rows,token_embedding,output_layer,body_same_in_every_format,total
+split,7,19,1216,455,100736,102407
+k1,10,22,1408,650,100736,102794
+k2,100,112,7168,6500,100736,114404
+direct,1999,2011,128704,129935,100736,359375

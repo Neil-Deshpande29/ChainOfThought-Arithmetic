@@ -161,10 +161,10 @@ def plot_grid():
     if not os.path.exists(path):
         return
     from matplotlib.colors import LinearSegmentedColormap
-    chance = {"k1": np.log(10), "k2": np.log(100), "direct": np.log(1999)}  # loss of guessing uniformly
+    chance = {"split": np.log(7), "k1": np.log(10), "k2": np.log(100), "direct": np.log(1999)}  # loss of guessing uniformly
     ramp = LinearSegmentedColormap.from_list("blue", ["#e8f0fb", "#2a78d6", "#12386b"])  # one hue, light to dark
     rows = list(csv.DictReader(open(path)))
-    fmts = [f for f in ["k1", "k2", "direct"] if any(r["fmt"] == f for r in rows)]
+    fmts = [f for f in FORMATS if any(r["fmt"] == f for r in rows)]
     for metric, title, name in [("test_loss", "Test loss as a fraction of chance (cell text: raw test loss)", "grid_loss.png"),
                                 ("exact_match", "Test exact-match (cell text: exact-match)", "grid_exact_match.png")]:
         fig, axes = plt.subplots(1, len(fmts), figsize=(4.6 * len(fmts), 4.2), squeeze=False)

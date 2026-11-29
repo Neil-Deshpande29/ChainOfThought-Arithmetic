@@ -1,7 +1,7 @@
 """Data size x training steps grid, to separate the effect of data from the effect of steps.
 
 Run from the repo root:  python3 -m cot_arithmetic.grid
-For every format, every training size and every step budget it trains one model (seed 0) and appends the
+For every format (split, k1, k2, direct), every training size and every step budget it trains one model (seed 0) and appends the
 final numbers to results/grid.csv. The number of epochs is chosen so the step count is close to the budget.
 """
 import csv
@@ -10,7 +10,7 @@ import time
 
 from cot_arithmetic.train import run, batch_size
 
-FORMATS = ["k1", "k2", "direct"]
+FORMATS = ["split", "k1", "k2", "direct"]
 SIZES = [2_000, 5_000, 10_000, 20_000]
 BUDGETS = [500, 1_000, 2_000, 4_000]  # target number of training steps
 N_TEST = 2_000

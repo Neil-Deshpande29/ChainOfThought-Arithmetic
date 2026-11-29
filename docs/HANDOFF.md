@@ -2,6 +2,11 @@
 
 Update at the end of every session.
 
+## 2026-11-29
+**Done:** convergence check (`cot_arithmetic/convergence.py`, results/convergence.csv): split and k1 flat over the last 20% of training, k2 test loss still easing (0.0108 to 0.0081) but accuracy flat (0.9992 to 0.9993), direct train loss still falling and test loss rising (memorizing). Parameter table (results/params.csv): body 100,736 parameters in every format; the token embedding and output layer grow with A (total 102,407 / 102,794 / 114,404 / 359,375). README rewritten with the result, layout and how to run. Split added to the grid (running).
+**Rule from Neil (2026-11-28):** Neil writes the learning-relevant code (core logic, model, training loop, schedule, evaluation); Claude only writes boilerplate and analysis infrastructure. Claude quizzes Neil on the pipeline. Neil writes the analysis parts of the write-up.
+**Next:** Neil writes the write-up (parts 1 and 2) and explains the pipeline back to Claude. If time: about an hour going through the transformer (model.py) line by line, Neil takes notes and Claude explains every line. Mon 11/30: finish, push, email Chaudhari.
+
 ## 2026-11-28
 **Done:** ran split, k2 and direct at 10,000 problems, then all four formats at 6 training sizes (2,000 to 100,000), plus a control for k1. `train.py` now has `run(seed, n_train, n_test, fmt)` which returns a results dict, with helpers that take explicit arguments. All results are in `docs/RUNS.md` (read its "What we have learned" section first), with data in `results/n_train_sweep.csv` and logs in `results/logs/`.
 **Learned:** k1 and split are perfect at 10,000 problems, k2 misses about 1.5%, direct fails (2%). Bigger m needs more data (k2 perfect from 20,000, direct 67% at 100,000). Learning to add is a sudden drop after a plateau, so a run needs several hundred steps. A fixed number of epochs gives different amounts of training at different n_train, so the small-data results are mostly under-training.
