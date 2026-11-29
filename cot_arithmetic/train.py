@@ -84,6 +84,8 @@ def run(seed, n_train, n_test, fmt, epochs=epochs):
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
 
+    # evaluate once per epoch, but at most about 50 times per run (tiny datasets have thousands of epochs)
+    eval_every = max(steps_per_epoch, total_steps // 50)
     history = []  # every log_every steps: step, learning rate, train loss, gradient norm
     evals = []    # once per epoch: step, test loss, test exact-match
 
@@ -103,11 +105,11 @@ def run(seed, n_train, n_test, fmt, epochs=epochs):
             history.append({"step": step, "lr": lr, "train_loss": loss.item(), "grad_norm": grad_norm})
         optimizer.step()                      # update the weights
 
-        if step % steps_per_epoch == 0 or step == total_steps - 1:  # once per epoch: print and record
+        if step % eval_every == 0 or step == total_steps - 1:  # roughly once per epoch: print and record
             t_loss = test_loss(model, X_test, Y_test)
             acc = exact_match(model, X_test, Y_test)
             evals.append({"step": step, "test_loss": t_loss, "exact_match": acc})
-            print(f"step {step}/{total_steps}  epoch {step // steps_per_epoch}  lr {lr:.5f}  "
+            print(f"step {step}/{total_steps}  epoch {step // max(1, steps_per_epoch)}  lr {lr:.5f}  "
                   f"train loss {loss.item():.4f}  test loss {t_loss:.4f}  exact-match {acc:.4f}")
 
     return {
