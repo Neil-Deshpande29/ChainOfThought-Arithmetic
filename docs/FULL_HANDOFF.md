@@ -16,7 +16,9 @@ Written Sunday 2026-11-29, for moving this work into another chat or tool. Every
   3. **Direct fails because of data, not steps.** Same number of steps on 10,000 problems: 5% accuracy (memorized, test loss 11). On 100,000 problems: 67%.
   4. **Learning is a plateau, then a sudden drop** in loss (k1 around step 300, split around 450, k2 more gradual). The gradient does not vanish during the plateau.
   5. **A fixed number of epochs is not a fixed amount of training.** An early experiment was confounded by this, and a control exposed it (details in section 9.2).
-- **What is left:** Neil writes the analysis parts of the write-up (his own words), the README is already done, then Monday finish and email. Optional: a one-hour line-by-line walkthrough of the transformer code with Neil taking notes, and a quiz on the whole pipeline.
+- **m\* and d (added 2026-11-29):** Neil defined d as the intrinsic dimension of the inputs and chose d = 6 (six independent input digits), so the predicted m\* = e^(6/2) = e^3 = about 20.1. A search for the measured best m (`mstar.py`, 32 runs) is running; see 8.11.
+- **Write-up constraint (Neil, 2026-11-29):** maximum 2 pages. Neil does all the data analysis and writing; the assistant only supplies the plots, tables and notes (plan in section 12).
+- **What is left:** Neil writes the analysis and the write-up (his own words, 2 pages), the README is already done, then Monday finish and email. Optional: a one-hour line-by-line walkthrough of the transformer code with Neil taking notes, and a quiz on the whole pipeline.
 - **Rule for the assistant (set by Neil on 2026-11-28):** Neil writes the code that is meaningful for learning (core logic, model, training loop, schedule, evaluation). The assistant writes only boilerplate and analysis infrastructure (sweeps, plots, tests, README, notes, git). The assistant gives hints, skeletons and reviews for the learning parts, even when Neil asks it to just do them. See section 1.
 
 ---
@@ -106,6 +108,9 @@ cot_arithmetic/
   sweep.py                 4 formats x 5 seeds (10,000 problems, 50 epochs) + direct control
   grid.py                  training problems x steps grid, all four formats
   detail.py                k1 over more sizes and step budgets, 3 seeds (RUNNING)
+  mstar.py                 all four formats at 500/1,000/2,000/5,000 problems, 3,000 steps, 2 seeds (RUNNING): the m* search
+  intrinsic_dim.py         twonn() stub for Neil to write (optional): intrinsic dimension estimator
+  id_check.py              tests twonn() on toy data with known dimension and on our inputs
   convergence.py           convergence check and parameter table
   plots.py                 all plots
 tests/__init__.py, tests/test_tokenizer.py
@@ -129,6 +134,8 @@ python3 -m cot_arithmetic.train          # one k1 run, about 30 s (edit the call
 python3 -m cot_arithmetic.sweep          # main sweep, about 40 min
 python3 -m cot_arithmetic.grid           # grid, about 1 hour, resumes if interrupted
 python3 -m cot_arithmetic.detail         # k1 detail, resumes if interrupted
+python3 -m cot_arithmetic.mstar          # m* search, 32 runs, resumes if interrupted (results/mstar_runs.csv)
+python3 -m cot_arithmetic.id_check       # checks Neil's twonn() on toy data (needs twonn written)
 python3 -m cot_arithmetic.convergence    # convergence and parameter tables
 python3 -m cot_arithmetic.plots          # redraw all plots into results/plots/
 ```
@@ -186,10 +193,15 @@ Module-level settings that never change between runs: `batch_size = 256`, `learn
   5. Returns a dict: `fmt`, `seed`, `n_train`, `n_test`, `steps`, `train_loss` (the **last mini-batch** loss, so noisy), `test_loss` (final, whole test set), `exact_match` (final accuracy), `history` (every 5 steps: `step`, `lr`, `train_loss`, `grad_norm`) and `evals` (once per epoch: `step`, `test_loss`, `exact_match`).
 - `if __name__ == "__main__":` runs `run(seed=0, n_train=10_000, n_test=2_000, fmt="k1")` and prints the accuracy. Importing the module does not train.
 
+**Change on 2026-11-29 (logging only, training unchanged):** `run()` now evaluates once per epoch but at most about 50 times per run (`eval_every = max(steps_per_epoch, total_steps // 50)`), because at 500 training problems an epoch is a single step and it would have evaluated 3,000 times. For sizes of 10,000 problems and more the behavior is the same as before. The k1 detail run (started earlier) uses the older code.
+
 ### 5.5 `sweep.py`, `grid.py`, `detail.py` (infrastructure)
 - `sweep.py`: for seeds 0 to 4 (outer loop) and formats k1, split, k2, direct: `run(seed, 10_000, 2_000, fmt, epochs=50)`. Appends one row per run to `results/sweep_main.csv` (columns `fmt, seed, n_train, n_test, epochs, steps, train_loss, test_loss, exact_match, test_error, seconds`) and writes `results/history/{fmt}_n10000_e50_seed{seed}.json`. At the end runs the **direct control**: seed 0, 10,000 problems, `epochs=200` (7,800 steps), saved with the tag `_control` (`direct_n10000_e200_seed0_control.json`, row with `epochs=200` in the CSV).
 - `grid.py`: formats split, k1, k2, direct; sizes 2,000, 5,000, 10,000, 20,000; step budgets 500, 1,000, 2,000, 4,000; seed 0. `epochs = max(1, round(budget / (n // 256)))`, so the real step count is close to the budget (recorded in the `steps` column). One row per cell in `results/grid.csv` (`fmt, n_train, budget_steps, epochs, steps, train_loss, test_loss, exact_match, seconds`). Resumes by skipping cells already in the CSV.
 - `detail.py`: k1 only; sizes 2,000, 3,500, 5,000, 10,000, 20,000; budgets 500, 1,000, 2,000, 4,000; seeds 0, 1, 2; writes `results/k1_detail.csv` (adds a `seed` column). 60 runs. Resumes.
+
+- `mstar.py`: formats split, k1, k2, direct; training sizes 500, 1,000, 2,000, 5,000; fixed 3,000 steps for every run (epochs = round(3000 / (n // 256))); seeds 0 and 1; test set 2,000; 32 runs in `results/mstar_runs.csv` (`fmt, m, n_train, seed, epochs, steps, train_loss, test_loss, exact_match, test_error, seconds`). It records the effective m per format: split sqrt(10) = 3.162 (its 8 steps of 2 and 5 multiply to the same 10,000 answers as k1's 4 steps of 10), k1 10, k2 100, direct 1,999. Predicted m\* = e^(6/2) = 20.09. Resumes by skipping rows already in the CSV.
+- `intrinsic_dim.py` and `id_check.py`: scaffolding for Neil to learn intrinsic dimension (see 8.11). `twonn(points)` is a stub for him to write; `id_check.py` makes toy data (line, circle, plane, cube, noisy plane embedded in 10 dimensions and rotated) with known dimension and runs his function, then runs it on the real inputs in two representations.
 
 ### 5.6 `convergence.py`
 Compares each sweep run at 80% of training with the end (train loss, test loss, accuracy) and writes `results/convergence.csv`; computes parameter counts (token embedding, output layer, body = everything else, total) and writes `results/params.csv`.
@@ -446,7 +458,14 @@ On the same 10,000 problems, 4 times more training drives the train loss to almo
 - **When each format first reaches 50% accuracy** (step, per seed, checked every 39 steps): k1 351, 312, 390, 273, 312 (mean 328); split 468, 429, 585, 507, 351 (mean 468); k2 351, 351, 1,014, 390, 858 (mean 593, widest spread). Direct never reaches it (about 5% at best, 25% for the lucky seed 4). Split is slower than k1 although each of its steps is simpler: it has twice as many answer steps to learn.
 
 ### 8.10 k1 in detail (RUNNING at the time of writing)
-`python3 -m cot_arithmetic.detail`, k1, 5 sizes x 4 step budgets x 3 seeds = 60 runs, output `results/k1_detail.csv` (2 of 60 done when this was written; per-epoch evaluation at small sizes makes the early runs slow, so expect 1.5 to 2 hours total; it resumes if interrupted). Purpose: Neil noticed that the grid's 500-step row for k1 is bumpy (0.996, 0.725, 0.988, 0.596 for 2,000, 5,000, 10,000, 20,000 problems, i.e. about 64, 26, 13 and 6 epochs), and asked for a plot of k1 accuracy vs training problems with one line per step budget. Hypotheses: (a) timing: at 500 steps k1 is at the edge of the sudden drop and whether it finishes before the learning rate reaches 0 is close to chance, so the bumps are noise; (b) repeating each problem many times (few problems, many epochs) might help early learning. Check when finished: `python3 -m cot_arithmetic.plots` redraws `k1_accuracy_vs_data.png` with the mean, the min-to-max band and the individual seeds. If the 6-epoch cells are consistently worse than the 64-epoch cells across seeds, (b) is supported; if the seeds scatter, it is (a). Then add the result to `RUNS.md` section 2.4 (currently "to be added").
+`python3 -m cot_arithmetic.detail`, k1, 5 sizes x 4 step budgets x 3 seeds = 60 runs, output `results/k1_detail.csv` (38 of 60 done at the last check on the afternoon of 2026-11-29; it runs alongside the m\* search, so each is slower; it resumes if interrupted). Purpose: Neil noticed that the grid's 500-step row for k1 is bumpy (0.996, 0.725, 0.988, 0.596 for 2,000, 5,000, 10,000, 20,000 problems, i.e. about 64, 26, 13 and 6 epochs), and asked for a plot of k1 accuracy vs training problems with one line per step budget. Hypotheses: (a) timing: at 500 steps k1 is at the edge of the sudden drop and whether it finishes before the learning rate reaches 0 is close to chance, so the bumps are noise; (b) repeating each problem many times (few problems, many epochs) might help early learning. Check when finished: `python3 -m cot_arithmetic.plots` redraws `k1_accuracy_vs_data.png` with the mean, the min-to-max band and the individual seeds. If the 6-epoch cells are consistently worse than the 64-epoch cells across seeds, (b) is supported; if the seeds scatter, it is (a). Then add the result to `RUNS.md` section 2.4 (currently "to be added").
+
+### 8.11 m\* and d (in progress)
+- **Neil's definition:** d is the intrinsic dimension of the inputs. He first said we should measure it, then (2026-11-29) chose **d = 6**: our inputs are six digits (three per operand), problems are sampled uniformly, so all six digits vary independently and the data realistically uses all 6 dimensions. Predicted **m\* = e^(d/2) = e^3 = 20.09**. It lies between k1 (m = 10) and k2 (m = 100), closer to k1 in log terms (log10 gives 1.30 vs 1.0 and 2.0).
+- **Sanity check by the assistant (scratch code, not in the repo):** the TwoNN estimator (for each point, mu = r2 / r1 is the ratio of distances to the second and first nearest neighbors; P(mu <= x) = 1 - x^(-d); maximum-likelihood d = N / sum(log mu)) gives about 1, 1, 2, 3 for a line, circle, plane and cube embedded in 10 dimensions. On our inputs: (a, b) as two numbers about 2 (1.87 to 2.06); (a, b) as six digits about 5.3 to 5.7 (slightly below 6, from the integer grid and finite sample size). Identical points must be dropped (r1 = 0 gives a divide by zero). So the representation changes d: 2 would give m\* = 2.7, 6 gives 20.1. Neil chose 6 because the model reads six separate digit tokens. Writing `twonn` himself is optional and left for his learning.
+- **Finding the measured best m:** `mstar.py` trains all four formats at 500, 1,000, 2,000 and 5,000 training problems with 3,000 steps and 2 seeds. For each size, the format with the lowest error gives a bracket for the best m. The plot `error_vs_m_by_size.png` (written, draws when the CSV has data) shows test error vs m (log scale) in one panel per size, with a dashed line at 20.1. Our m values are coarse (3.2, 10, 100, about 2,000), so we can only bracket m\*.
+- **Note from earlier data (single runs, not a result):** in the grid, at 2,000 problems with 1,000+ steps, split (m about 3.2) had lower error than k1 (0.007 vs 0.03 to 0.05). If the m\* runs confirm that, the measured best m at small data is below the predicted 20.1, and that would need explaining. Neil analyzes this.
+- **Why this is a stretch:** originally optional. At large data all formats except direct are at zero error, so only small data separates the formats; hence the small sizes here.
 
 ---
 
@@ -461,6 +480,7 @@ On the same 10,000 problems, 4 times more training drives the train loss to almo
 | `direct_control.png` | Direct with 10,000 problems, 50 vs 200 epochs: loss (left, solid test, dashed train) and accuracy (right) | Training longer: train loss goes to 0, accuracy stays 5%, test loss rises to 11 |
 | `grid_exact_match.png` | Heatmaps, one panel per format (split, k1, k2, direct): columns training problems, rows steps; cell number = accuracy; darker is worse | k1 and split light almost everywhere except the 500-step row; k2 dark in the 2,000-problem column and the 500-step row; direct dark everywhere |
 | `grid_loss.png` | Same layout; color is test loss as a fraction of chance (0 perfect, 1 as bad as guessing), the number is the raw test loss | Same story, shows direct's loss above chance at small data (overfit) |
+| `error_vs_m_by_size.png` | Test error vs choices per step m (log x), one panel per training size (500, 1,000, 2,000, 5,000), dots are seeds, grey line the mean, dashed vertical line at the predicted m\* = 20.1 | Where the lowest point sits relative to the dashed line (drawn when `results/mstar_runs.csv` has data) |
 | `k1_accuracy_vs_data.png` | k1 accuracy vs training problems (log x), one line per step budget (darker = more steps), legend with marker shapes | Currently a one-seed preview from the grid; redraw after `detail.py` finishes |
 
 ---
@@ -509,6 +529,9 @@ On the same 10,000 problems, 4 times more training drives the train loss to almo
 - **"Plot for k1: accuracy vs data, one line per step budget"** Done as a preview; final version when `detail.py` finishes.
 - **"Group the experiments by relation, not by the order done"** Done in `RUNS.md` (Parts 1 to 4).
 
+- **"d is the intrinsic dimension of the inputs. Let's measure it."** Taught step by step (what intrinsic dimension is: the number of free quantities, a sheet of paper curled in 3D is 2-dimensional; neighbors within distance r grow like r^d; the TwoNN ratio idea). Scaffolding written (`intrinsic_dim.py`, `id_check.py`) for Neil to write `twonn`. Then Neil decided (2026-11-29): "lets just use 6" because the data realistically uses all six digit dimensions (uniformly varying examples). The assistant agreed: all six digits vary independently, and the estimate on the six-digit inputs came out near 5.5. So d = 6, m\* about 20.1.
+- **"You do all of this (infrastructure); just give me all the plots and I'll do the data analysis in the write-up. Maximum 2 pages."** Agreed. The assistant supplies plots, tables and notes only, with no interpretation unless asked.
+
 ---
 
 ## 12. Plan from here
@@ -520,7 +543,11 @@ On the same 10,000 problems, 4 times more training drives the train loss to almo
 
 **Monday 11-30** (3:30 to 6:30 PM block; free after WRIT 0380 ends at 3:15): finish the write-up, check plots, push, **email Chaudhari**.
 
-**Write-up outline (agreed)**
+**2-page limit (Neil, 2026-11-29).** About 700 to 900 words plus figures. Use 4 or 5 figures, two per row: (1) `error_vs_m.png` (main result), (2) `error_vs_m_by_size.png` (error vs m at each training size with the predicted m\*, the figure that addresses "what is m\*?"), (3) `grid_exact_match.png` (how data and steps each matter), (4) `direct_control.png` (why direct fails), (5) optional `loss_curves.png`. Everything else stays in the repo notes (gradient plots, the k1 accuracy-vs-data plot, the n_train sweep, the parameter table, which can be two lines of text). Suggested word budget: the question and setup about 150 words, results about 400, Neil's analysis about 200, caveats about 100.
+
+**Division of labor from here (Neil's instruction):** the assistant does the infrastructure (runs, plots, an index of plots with one line each and no interpretation, the numbers behind each plot, committing); Neil reads the data, does the analysis, and writes the write-up. When the m\* runs and the k1 detail run finish, the assistant redraws all plots, writes `results/plots/INDEX.md`, tells Neil, and commits.
+
+**Write-up outline (agreed, to be shortened to 2 pages)**
 1. The question: CoT splits an answer into steps; more steps means fewer choices (smaller m). Is there a best m? The paper predicts one. Four formats on 3-digit addition.
 2. How the experiment works: same small model for every format (embed 64, 2 layers, 4 heads); only the answer vocabulary changes; same problems, paper settings; accuracy means the whole answer is right; reversed sum, digit-by-digit prompt, loss on the answer only.
 3. Main result (`error_vs_m.png`, section 8.1): split and k1 perfect, k2 almost, direct fails.
@@ -548,8 +575,9 @@ The analysis in parts 4 to 6 should be Neil's own words.
 
 ## 13. Status of things in flight and external state
 
-- **Running now:** `python3 -m cot_arithmetic.detail` (k1 detail, writes `results/k1_detail.csv`, log `results/logs/k1_detail.log`). Check progress: `echo $(($(wc -l < results/k1_detail.csv)-1))/60`. If the machine restarts, rerun the same command; it resumes. When done: `python3 -m cot_arithmetic.plots`, add the result to `docs/RUNS.md` section 2.4, then commit and push (`results/k1_detail.csv` and `results/plots/k1_accuracy_vs_data.png` are the uncommitted files).
-- **Uncommitted:** `results/k1_detail.csv` (in progress), `.DS_Store`, and this file until committed.
+- **Running now (two background runs):** (1) `python3 -m cot_arithmetic.mstar`, the m\* search, 32 runs, `results/mstar_runs.csv`, log `results/logs/mstar.log`; progress check `echo $(($(wc -l < results/mstar_runs.csv)-1))/32`; resumes if interrupted. (2) `python3 -m cot_arithmetic.detail` (below). When both finish: `python3 -m cot_arithmetic.plots` redraws every plot including `error_vs_m_by_size.png`, then write `results/plots/INDEX.md`, add the m\* and k1 detail results to `docs/RUNS.md` and sections 8.10 and 8.11 here, commit and push.
+- **Running now (k1 detail):** `python3 -m cot_arithmetic.detail` (k1 detail, writes `results/k1_detail.csv`, log `results/logs/k1_detail.log`). Check progress: `echo $(($(wc -l < results/k1_detail.csv)-1))/60`. If the machine restarts, rerun the same command; it resumes. When done: `python3 -m cot_arithmetic.plots`, add the result to `docs/RUNS.md` section 2.4, then commit and push (`results/k1_detail.csv` and `results/plots/k1_accuracy_vs_data.png` are the uncommitted files).
+- **Uncommitted:** `results/k1_detail.csv` and `results/mstar_runs.csv` (both in progress), `.DS_Store`. Last pushed commit: `35bc7a5` (m\* search script, eval frequency cap, d = 6 decision in HANDOFF.md).
 - **Calendar (Gmail, tagged "Planned by Claude"):** project blocks Thu 11-26 11:00 AM to 1:30 PM and 2:30 to 5:00 PM; Fri 11-27 10:00 AM to 12:00 PM; Sat 11-28 11:00 AM to 1:30 PM and 2:30 to 5:00 PM; Sun 11-29 11:00 AM to 1:30 PM and 2:30 to 5:30 PM; Mon 11-30 3:30 to 6:30 PM. There is also a Sat 8:00 to 9:00 PM "Draft Letter of Reflection" block (WRIT 0380) that Neil said to ignore for now, and a Sun 9:00 PM weekly review.
 - **Notion (Neil HQ):** the Now page ("Last updated" line and the planned-blocks table updated; deadline moved to Mon Nov 30), the Task page "Arithmetic transformer: baseline, direct vs chain-of-thought comparison, short write-up" (due date 2026-11-30, progress sections added), and Log entries for 11-26 and 11-28. Notion does not yet record the 11-29 work (convergence, README, regrouped notes, split grid, detail run).
 - **Assistant memory** (Claude Code, `~/.claude/projects/-Users-neildeshpande/memory/`): two files, the learning-mode rule and a project status note.

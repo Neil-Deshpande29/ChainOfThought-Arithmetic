@@ -233,7 +233,46 @@ def plot_k1_lines():
     finish(fig, "k1_accuracy_vs_data.png")
 
 
+def plot_mstar():
+    """Test error vs m (log scale), one panel per training size, dots = seeds, line = mean.
+    Dashed vertical line = predicted m* = e^(d/2) with d = 6."""
+    path = os.path.join(RESULTS, "mstar_runs.csv")
+    if not os.path.exists(path):
+        return
+    rows = list(csv.DictReader(open(path)))
+    if not rows:
+        return
+    m_star = float(np.exp(6 / 2))
+    sizes = sorted({int(r["n_train"]) for r in rows})
+    fig, axes = plt.subplots(1, len(sizes), figsize=(4.2 * len(sizes), 3.8), sharey=True, squeeze=False)
+    for ax, n in zip(axes[0], sizes):
+        xs, means = [], []
+        for fmt in FORMATS:
+            rs = [r for r in rows if r["fmt"] == fmt and int(r["n_train"]) == n]
+            if not rs:
+                continue
+            m = float(rs[0]["m"])
+            errs = [float(r["test_error"]) for r in rs]
+            ax.scatter([m] * len(errs), errs, color=COLORS[fmt], marker=MARKERS[fmt], s=34, zorder=3,
+                       edgecolor=SURFACE, linewidth=1.2, label=LABELS[fmt] if n == sizes[0] else None)
+            xs.append(m); means.append(np.mean(errs))
+        ax.plot(xs, means, color=INK2, linewidth=1.2, zorder=2)
+        ax.axvline(m_star, color=INK, linestyle="--", linewidth=1)
+        ax.text(m_star * 1.08, 0.5, f"m* = e^(6/2) = {m_star:.1f}", rotation=90, va="center", fontsize=8.5, color=INK)
+        ax.set_xscale("log")
+        ax.set_title(f"{n:,} training problems")
+        ax.set_xlabel("choices per step m (log scale)")
+        ax.set_ylim(-0.03, 1.05)
+    axes[0][0].set_ylabel("test error")
+    axes[0][0].legend(frameon=False, fontsize=8, loc="upper left")
+    nseeds = len({r["seed"] for r in rows})
+    fig.suptitle(f"Test error vs choices per step m, 3,000 steps each ({nseeds} seed{'s' if nseeds > 1 else ''}); dashed line is the predicted m*",
+                 x=0.01, y=1.04, ha="left", fontweight="bold")
+    finish(fig, "error_vs_m_by_size.png")
+
+
 def main():
+    plot_mstar()
     plot_k1_lines()
     plot_grid()
     plot_error_vs_m()
