@@ -1,6 +1,6 @@
 """Error vs training size for every format at small sizes, to find which m is best (m* search).
 
-Run from the repo root:  python3 -m cot_arithmetic.mstar
+Run from the repo root:  python3 -m cot_arithmetic.mstar   (runs on the CPU, see DEVICE)
 Appends one row per run to results/mstar_runs.csv (resumes if interrupted).
 
 Predicted m* = e^(d/2) with d = 6 (six independent input digits) is about 20.1.
@@ -11,6 +11,7 @@ import math
 import os
 import time
 
+import cot_arithmetic.train as train
 from cot_arithmetic.train import run
 
 FORMATS = ["split", "k1", "k2", "direct"]
@@ -18,6 +19,7 @@ SIZES = [500, 1_000, 2_000, 5_000]
 STEPS = 3_000  # fixed for every run, so formats and sizes get the same amount of practice
 SEEDS = [0, 1]
 N_TEST = 2_000
+DEVICE = "cpu"  # this search runs on the CPU (faster than the GPU for this tiny model, and it leaves the GPU to other runs)
 M = {"split": math.sqrt(10), "k1": 10, "k2": 100, "direct": 1999}
 D = 6
 M_STAR = math.exp(D / 2)
@@ -27,6 +29,7 @@ FIELDS = ["fmt", "m", "n_train", "seed", "epochs", "steps", "train_loss", "test_
 
 def main():
     from cot_arithmetic.train import batch_size
+    train.device = DEVICE  # run() and its helpers read this module-level setting
     done = set()
     if os.path.exists(CSV_PATH):
         done = {(r["fmt"], int(r["n_train"]), int(r["seed"])) for r in csv.DictReader(open(CSV_PATH))}
